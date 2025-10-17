@@ -206,11 +206,4 @@ Then open 👉 <http://localhost:5173/>
     scalability.\
 -   Maintain `.env.production` separately for secure keys.
 
-------------------------------------------------------------------------
 
-## 👤 Author
-
-**Vaishnavi Pawar**\
-Associate Technical Consultant -- WNS Global Services\
-📧 <vaishnavipawar@example.com>\
-🌐 LinkedIn
