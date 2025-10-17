@@ -1,0 +1,156 @@
+Here's the modular FastAPI version of your chatbot + login app, organized into folders and files:
+
+✅ Project Structure
+graphql
+Copy
+Edit
+Customer-Care-Backend/
+├── main.py                      # Entry point for FastAPI
+├── config.py                    # CORS, DB config
+├── db/
+│   └── mysql_conn.py            # MySQL connection helper
+├── routes/
+│   ├── auth.py                  # Login API
+│   └── chat.py                  # Chatbot API
+├── models/
+│   └── schema.py                # Pydantic models
+├── services/
+│   └── chatbot_runner.py        # Async CrewAI runner
+├── main_crewai.py              # Your existing CrewAI logic
+└── requirements.txt
+✅ 1. main.py (entry point)
+python
+Copy
+Edit
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from config import ALLOWED_ORIGINS
+from routes import auth, chat
+
+app = FastAPI()
+
+# CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Routers
+app.include_router(auth.router, prefix="/api", tags=["auth"])
+app.include_router(chat.router, tags=["chat"])
+
+@app.get("/")
+def root():
+    return {"message": "✅ Bank FastAPI Chatbot is running"}
+✅ 2. config.py
+python
+Copy
+Edit
+ALLOWED_ORIGINS = [
+    "http://localhost:3000"
+]
+
+DB_CONFIG = {
+    "host": "localhost",
+    "user": "root",
+    "password": "root",
+    "database": "bank_service"
+}
+✅ 3. db/mysql_conn.py
+python
+Copy
+Edit
+import mysql.connector
+from config import DB_CONFIG
+
+def get_db_connection():
+    return mysql.connector.connect(**DB_CONFIG)
+✅ 4. models/schema.py
+python
+Copy
+Edit
+from pydantic import BaseModel
+
+class LoginRequest(BaseModel):
+    username: str
+    otp: str
+
+class ChatRequest(BaseModel):
+    query: str
+✅ 5. services/chatbot_runner.py
+python
+Copy
+Edit
+from main_crewai import build_task, crew, with_retry
+
+async def run_chatbot(query: str):
+    task = build_task(query)
+    crew.tasks = [task]
+    result = await with_retry(crew.kickoff_async, {"input": query})
+    return str(result)
+✅ 6. routes/auth.py
+python
+Copy
+Edit
+from fastapi import APIRouter, HTTPException
+from db.mysql_conn import get_db_connection
+from models.schema import LoginRequest
+from datetime import datetime
+
+router = APIRouter()
+
+@router.post("/login")
+def login_user(req: LoginRequest):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("""
+        SELECT customer_id, username FROM authentication
+        WHERE username = %s AND otp = %s AND is_verified = 1
+    """, (req.username, req.otp))
+    user = cursor.fetchone()
+
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid credentials or unverified account")
+
+    cursor.execute("UPDATE authentication SET last_login = %s WHERE username = %s", (datetime.now(), req.username))
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+    return user
+✅ 7. routes/chat.py
+python
+Copy
+Edit
+from fastapi import APIRouter, HTTPException, Query
+from models.schema import ChatRequest
+from services.chatbot_runner import run_chatbot
+
+router = APIRouter()
+
+@router.get("/chat")
+async def chat_get(query: str = Query(..., min_length=1)):
+    try:
+        result = await run_chatbot(query)
+        return {"query": query, "response": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/chat")
+async def chat_post(req: ChatRequest):
+    try:
+        result = await run_chatbot(req.query.strip())
+        return {"query": req.query, "response": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+✅ 8. Run the app
+bash
+Copy
+Edit
+uvicorn main:app --reload
+API at: http://127.0.0.1:8000
