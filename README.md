@@ -97,7 +97,7 @@ Create a `.env` file in your backend root:
     DB_HOST=localhost
     DB_USER=root
     DB_PASSWORD=yourpassword
-    DB_NAME=bank_ai
+    DB_NAME=your_database_name
 
     # AI Integrations
     OPENAI_API_KEY=your_openai_key
@@ -107,7 +107,7 @@ Create a `.env` file in your backend root:
     # Pinecone
     PINECONE_API_KEY=your_pinecone_key
     PINECONE_ENV=us-east-1
-    PINECONE_INDEX=bank-chat-assistant
+    PINECONE_INDEX=your_index_name
 
 ------------------------------------------------------------------------
 
